@@ -1,0 +1,74 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Warm ivory-slate canvas & academic navy tokens */
+    --background: 36 33% 97%; /* #FAF8F5 */
+    --foreground: 214 68% 14%; /* #0B1F3A */
+
+    --card: 0 0% 100%; /* #FFFFFF */
+    --card-foreground: 214 68% 14%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 214 68% 14%;
+
+    --primary: 214 68% 14%; /* #0B1F3A */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 42 96% 96%; /* #FFF8EB */
+    --secondary-foreground: 214 68% 14%;
+
+    --muted: 214 25% 94%;
+    --muted-foreground: 215 16% 42%;
+
+    --accent: 33 80% 47%; /* #D98218 Trisha Gold */
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 74% 42%; /* #B91C1C */
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 220 13% 91%; /* #E5E7EB */
+    --input: 220 13% 86%;
+    --ring: 33 80% 47%;
+
+    --radius: 0.625rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-canvas text-navy font-sans antialiased;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-serif tracking-tight;
+  }
+}
+
+@layer utilities {
+  .font-code {
+    font-family: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .trisha-surface {
+    @apply bg-surface border border-[#E5E7EB] rounded-lg shadow-card;
+  }
+
+  .trisha-gold-accent {
+    background-image: linear-gradient(90deg, #d98218 0%, #eab308 100%);
+  }
+}

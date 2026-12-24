@@ -1,0 +1,319 @@
+// ============================================================================
+// Trisha ExamFlow — Prisma Schema (PostgreSQL / Supabase)
+// Multi-exam Registration, Confirmation, Hall Ticket Generation & Gate Check-In
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ----------------------------------------------------------------------------
+// Enums
+// ----------------------------------------------------------------------------
+
+enum AdminRole {
+  SUPER_ADMIN
+  COORDINATOR
+}
+
+enum ExamStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+enum TemplateMode {
+  PDF_OVERLAY
+  HTML
+}
+
+enum HallTicketOutputFormat {
+  PDF
+  IMAGE
+}
+
+enum GateAttendanceStatus {
+  PENDING
+  PRESENT
+}
+
+enum DispatchJobType {
+  CONFIRMATION
+  HALL_TICKET
+}
+
+enum DispatchJobStatus {
+  QUEUED
+  RUNNING
+  PAUSED
+  COMPLETED
+  FAILED
+}
+
+enum DispatchItemStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  SKIPPED
+}
+
+// ----------------------------------------------------------------------------
+// 1. AdminUser — Dashboard authentication & role-based access
+// ----------------------------------------------------------------------------
+
+model AdminUser {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  name         String
+  role         AdminRole @default(COORDINATOR)
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLoginAt  DateTime? @map("last_login_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  @@map("admin_users")
+}
+
+// ----------------------------------------------------------------------------
+// 2. InstitutionSettings — Singleton branding, campus presets & MSG91 defaults
+// ----------------------------------------------------------------------------
+
+model InstitutionSettings {
+  id                             String   @id @default("default")
+  name                           String   @default("Trisha Group of Institutions")
+  tagline                        String   @default("Thirst For Knowledge • 25+ Years of Excellence in Education")
+  logoUrl                        String?  @map("logo_url")
+  address                        String   @default("Trisha Vidya College of Commerce & Management, SVS Campus, Mattu Road, Katapadi, Udupi - 574 105")
+  helplinePhones                 String   @default("+91 97385 29738 | +91 97405 51602") @map("helpline_phones")
+  defaultSupportEmail            String   @default("udupi98@siddhanthfoundation.com") @map("default_support_email")
+  campusPresetsJson              Json?    @map("campus_presets_json")
+
+  // MSG91 WhatsApp Business API v5 global credentials & default utility templates
+  msg91AuthKeyEncrypted          String?  @map("msg91_auth_key_encrypted")
+  msg91IntegratedNumber          String?  @map("msg91_integrated_number")
+  defaultConfirmTemplateName     String?  @map("default_confirm_template_name")
+  defaultConfirmNamespace        String?  @map("default_confirm_namespace")
+  defaultHallTicketTemplateName  String?  @map("default_hall_ticket_template_name")
+  defaultHallTicketNamespace     String?  @map("default_hall_ticket_namespace")
+
+  updatedAt                      DateTime @updatedAt @map("updated_at")
+
+  @@map("institution_settings")
+}
+
+// ----------------------------------------------------------------------------
+// 3. EmailAccount — Reusable per-exam SMTP sender profiles (AES-256-GCM)
+// ----------------------------------------------------------------------------
+
+model EmailAccount {
+  id                    String    @id @default(cuid())
+  label                 String
+  fromName              String    @map("from_name")
+  fromEmail             String    @map("from_email")
+  smtpHost              String    @map("smtp_host")
+  smtpPort              Int       @default(465) @map("smtp_port")
+  smtpSecure            Boolean   @default(true) @map("smtp_secure")
+  smtpUser              String    @map("smtp_user")
+  smtpPasswordEncrypted String    @map("smtp_password_encrypted")
+  replyTo               String?   @map("reply_to")
+  dailyLimit            Int       @default(500) @map("daily_limit")
+  isActive              Boolean   @default(true) @map("is_active")
+  lastVerifiedAt        DateTime? @map("last_verified_at")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  exams Exam[]
+
+  @@index([isActive])
+  @@map("email_accounts")
+}
+
+// ----------------------------------------------------------------------------
+// 4. Exam — Per-exam sheet link, mapping, numbering, templates & overrides
+// ----------------------------------------------------------------------------
+
+model Exam {
+  id                            String       @id @default(cuid())
+  slug                          String       @unique
+  title                         String
+  campus                        String
+  examDate                      DateTime?    @map("exam_date")
+  examCutoffAt                  DateTime?    @map("exam_cutoff_at")
+  reportingTime                 String?      @map("reporting_time")
+  venueDefault                  String?      @map("venue_default")
+  resourceLink                  String?      @map("resource_link")
+  helpline                      String?
+  gatePin                       String       @default("1234") @map("gate_pin")
+  enforceExamDayOnly            Boolean      @default(true) @map("enforce_exam_day_only")
+
+  // Google Sheets API v4 (Service Account — zero per-exam Apps Script)
+  googleFormUrl                 String?      @map("google_form_url")
+  googleSheetUrl                String?      @map("google_sheet_url")
+  spreadsheetId                 String?      @map("spreadsheet_id")
+  sheetTabName                  String       @default("Form Responses 1") @map("sheet_tab_name")
+  lastSyncedAt                  DateTime?    @map("last_synced_at")
+  lastSyncStatus                String?      @map("last_sync_status")
+  lastSyncError                 String?      @map("last_sync_error")
+
+  // Per-exam SMTP sender account
+  emailAccountId                String?      @map("email_account_id")
+  emailAccount                  EmailAccount? @relation(fields: [emailAccountId], references: [id], onDelete: SetNull)
+
+  // Dynamic column mapping & Hall Ticket numbering engine
+  columnMappingJson             Json?        @map("column_mapping_json")
+  regFormatPattern              String       @default("EXAM26-{CENTRE_CODE}-{CLASS_CODE}{SEQ:4}") @map("reg_format_pattern")
+  codeLookupsJson               Json?        @map("code_lookups_json")
+  currentSequence               Int          @default(0) @map("current_sequence")
+
+  // Hall Ticket Template Studio config
+  templateMode                  TemplateMode @default(PDF_OVERLAY) @map("template_mode")
+  hallTicketFormat              HallTicketOutputFormat @default(PDF) @map("hall_ticket_format")
+  includeQrCode                 Boolean      @default(true) @map("include_qr_code")
+  templateAssetUrl              String?      @map("template_asset_url")
+  templateFieldsJson            Json?        @map("template_fields_json")
+  htmlTemplate                  String?      @db.Text @map("html_template")
+
+  // Stage 1 Instant Confirmation & Stage 2 Hall Ticket message templates (per-exam customizable)
+  autoSendConfirmation          Boolean      @default(true) @map("auto_send_confirmation")
+  autoSendEmail                 Boolean      @default(true) @map("auto_send_email")
+  autoSendStudentWa             Boolean      @default(true) @map("auto_send_student_wa")
+  autoSendParentWa              Boolean      @default(false) @map("auto_send_parent_wa")
+  confirmEmailSubject           String?      @map("confirm_email_subject")
+  confirmEmailBody              String?      @db.Text @map("confirm_email_body")
+  hallTicketEmailSubject        String?      @map("hall_ticket_email_subject")
+  hallTicketEmailBody           String?      @db.Text @map("hall_ticket_email_body")
+  msg91ConfirmTemplateOverride  String?      @map("msg91_confirm_template_override")
+  msg91ConfirmNamespaceOverride String?      @map("msg91_confirm_namespace_override")
+  msg91ConfirmPreviewText       String?      @db.Text @map("msg91_confirm_preview_text")
+  msg91HallTicketTemplateOverride  String?   @map("msg91_hall_ticket_template_override")
+  msg91HallTicketNamespaceOverride String?   @map("msg91_hall_ticket_namespace_override")
+  msg91HallTicketPreviewText    String?      @db.Text @map("msg91_hall_ticket_preview_text")
+
+  status                        ExamStatus   @default(DRAFT)
+  createdAt                     DateTime     @default(now()) @map("created_at")
+  updatedAt                     DateTime     @updatedAt @map("updated_at")
+
+  registrations StudentRegistration[]
+  dispatchJobs  DispatchJob[]
+
+  @@index([status])
+  @@index([examDate])
+  @@map("exams")
+}
+
+// ----------------------------------------------------------------------------
+// 5. StudentRegistration — Synced rows, dedupe, HT PDF, delivery & gate status
+// ----------------------------------------------------------------------------
+
+model StudentRegistration {
+  id                 String               @id @default(cuid())
+  examId             String               @map("exam_id")
+  exam               Exam                 @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  sheetRowIndex      Int                  @map("sheet_row_index")
+  dedupeKey          String               @map("dedupe_key") // normalized_name|last10
+  isDuplicate        Boolean              @default(false) @map("is_duplicate")
+  duplicateOfRow     Int?                 @map("duplicate_of_row")
+
+  hallTicketNo       String?              @map("hall_ticket_no")
+  fullName           String               @map("full_name")
+  email              String?
+  studentPhoneE164   String?              @map("student_phone_e164")
+  parentPhoneE164    String?              @map("parent_phone_e164")
+  centreRaw          String?              @map("centre_raw")
+  centreCode         String?              @map("centre_code")
+  venueResolved      String?              @map("venue_resolved")
+  classOrCategoryRaw String?              @map("class_or_category_raw")
+  classCode          String?              @map("class_code")
+  schoolOrCollege    String?              @map("school_or_college")
+  extraFieldsJson    Json?                @map("extra_fields_json")
+
+  // Stage 1 — Instant Registration Confirmation
+  ackEmailStatus     String?              @map("ack_email_status")
+  ackWaStatus        String?              @map("ack_wa_status")
+  ackSentAt          DateTime?            @map("ack_sent_at")
+
+  // Stage 2 — Hall Ticket PDF & Delivery
+  pdfStoragePath     String?              @map("pdf_storage_path")
+  pdfPublicUrl       String?              @map("pdf_public_url")
+  htEmailStatus      String?              @map("ht_email_status")
+  htStudentWaStatus  String?              @map("ht_student_wa_status")
+  htParentWaStatus   String?              @map("ht_parent_wa_status")
+  htSentAt           DateTime?            @map("ht_sent_at")
+
+  // Gate Attendance
+  gateAttendance     GateAttendanceStatus @default(PENDING) @map("gate_attendance")
+  checkedInAt        DateTime?            @map("checked_in_at")
+  checkedInByPin     String?              @map("checked_in_by_pin")
+
+  lastError          String?              @db.Text @map("last_error")
+  createdAt          DateTime             @default(now()) @map("created_at")
+  updatedAt          DateTime             @updatedAt @map("updated_at")
+
+  dispatchItems DispatchItem[]
+
+  @@unique([examId, sheetRowIndex])
+  @@unique([examId, hallTicketNo])
+  @@index([examId, dedupeKey])
+  @@index([examId, isDuplicate])
+  @@index([examId, gateAttendance])
+  @@map("student_registrations")
+}
+
+// ----------------------------------------------------------------------------
+// 6. DispatchJob & DispatchItem — Persistent resumable batch queue
+// ----------------------------------------------------------------------------
+
+model DispatchJob {
+  id             String            @id @default(cuid())
+  examId         String            @map("exam_id")
+  exam           Exam              @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  type           DispatchJobType
+  channelsJson   Json              @map("channels_json") // { email, studentWa, parentWa }
+  totalCount     Int               @default(0) @map("total_count")
+  processedCount Int               @default(0) @map("processed_count")
+  successCount   Int               @default(0) @map("success_count")
+  failedCount    Int               @default(0) @map("failed_count")
+  status         DispatchJobStatus @default(QUEUED)
+
+  createdAt      DateTime          @default(now()) @map("created_at")
+  completedAt    DateTime?         @map("completed_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  items DispatchItem[]
+
+  @@index([examId, status])
+  @@map("dispatch_jobs")
+}
+
+model DispatchItem {
+  id              String              @id @default(cuid())
+  jobId           String              @map("job_id")
+  job             DispatchJob         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  registrationId  String              @map("registration_id")
+  registration    StudentRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+
+  status          DispatchItemStatus  @default(PENDING)
+  emailResult     String?             @map("email_result")
+  studentWaResult String?             @map("student_wa_result")
+  parentWaResult  String?             @map("parent_wa_result")
+  attempts        Int                 @default(0)
+  lastError       String?             @db.Text @map("last_error")
+  processedAt     DateTime?           @map("processed_at")
+  createdAt       DateTime            @default(now()) @map("created_at")
+
+  @@unique([jobId, registrationId])
+  @@index([jobId, status])
+  @@map("dispatch_items")
+}
