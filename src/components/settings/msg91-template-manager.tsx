@@ -107,6 +107,7 @@ export function Msg91TemplateManager({
 
   const [showBuilder, setShowBuilder] = React.useState(false);
   const [previewTplName, setPreviewTplName] = React.useState<string | null>(null);
+  const [templateSearch, setTemplateSearch] = React.useState("");
 
   // Builder state
   const [templateName, setTemplateName] = React.useState("");
@@ -211,6 +212,17 @@ export function Msg91TemplateManager({
   };
 
   const previewTpl = templates.find((t) => t.name === previewTplName) ?? null;
+
+  const filteredTemplates = React.useMemo(() => {
+    const q = templateSearch.trim().toLowerCase();
+    if (!q) return templates;
+    return templates.filter(
+      (t) =>
+        t.name.toLowerCase().includes(q) ||
+        t.language.toLowerCase().includes(q) ||
+        t.status.toLowerCase().includes(q)
+    );
+  }, [templates, templateSearch]);
 
   return (
     <Card>
@@ -512,20 +524,33 @@ export function Msg91TemplateManager({
             {loading ? "Loading templates from MSG91..." : "No templates found yet."}
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-[#E5E7EB]">
-            <table className="w-full text-xs">
-              <thead className="bg-navy text-white">
-                <tr>
-                  <th className="px-3.5 py-2.5 text-left font-semibold">Template Name</th>
-                  <th className="px-3.5 py-2.5 text-left font-semibold">Header</th>
-                  <th className="px-3.5 py-2.5 text-left font-semibold">Language</th>
-                  <th className="px-3.5 py-2.5 text-left font-semibold">Vars</th>
-                  <th className="px-3.5 py-2.5 text-left font-semibold">Approval Status</th>
-                  <th className="px-3.5 py-2.5 text-right font-semibold">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E5E7EB] bg-white">
-                {templates.map((t) => {
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Input
+                placeholder="Search templates by name, language, or status..."
+                value={templateSearch}
+                onChange={(e) => setTemplateSearch(e.target.value)}
+                className="h-9 max-w-sm text-xs"
+              />
+              <span className="text-xs text-slate-500">
+                Showing {filteredTemplates.length} of {templates.length} templates
+              </span>
+            </div>
+
+            <div className="max-h-[460px] overflow-auto rounded-lg border border-[#E5E7EB]">
+              <table className="w-full text-xs">
+                <thead className="sticky top-0 z-10 bg-navy text-white">
+                  <tr>
+                    <th className="px-3.5 py-2.5 text-left font-semibold">Template Name</th>
+                    <th className="px-3.5 py-2.5 text-left font-semibold">Header</th>
+                    <th className="px-3.5 py-2.5 text-left font-semibold">Language</th>
+                    <th className="px-3.5 py-2.5 text-left font-semibold">Vars</th>
+                    <th className="px-3.5 py-2.5 text-left font-semibold">Approval Status</th>
+                    <th className="px-3.5 py-2.5 text-right font-semibold">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E5E7EB] bg-white">
+                  {filteredTemplates.map((t) => {
                   const st = t.status.toLowerCase();
                   return (
                     <tr key={`${t.name}-${t.language}`}>
@@ -616,37 +641,75 @@ export function Msg91TemplateManager({
                       </td>
                     </tr>
                   );
-                })}
-              </tbody>
-            </table>
+                  })}
+                  {filteredTemplates.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                        No templates match &ldquo;{templateSearch}&rdquo;.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
+        {/* Instant Preview Modal (never buried below ~230 rows!) */}
         {previewTpl && (
-          <div className="max-w-md pt-1">
-            <WhatsAppBubblePreview
-              title={`${previewTpl.name} (${previewTpl.status.toUpperCase()})`}
-              bodyTemplate={normalizePositionalWaTags(previewTpl.bodyText)}
-              attachmentFormat={
-                previewTpl.headerFormat === "DOCUMENT"
-                  ? "PDF"
-                  : previewTpl.headerFormat === "IMAGE"
-                  ? "IMAGE"
-                  : "NONE"
-              }
-              variables={{
-                body_1: "Aarav Shetty",
-                body_2:
-                  previewTpl.headerFormat === "NONE"
-                    ? "Trisha Vidya College, Katapadi"
-                    : "DISHA26-KAT-100001",
-                body_3:
-                  previewTpl.headerFormat === "NONE"
-                    ? "https://trishaedu.com/"
-                    : "Trisha Vidya College, Katapadi",
-                body_4: "Carry photo ID.",
-              }}
-            />
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4 backdrop-blur-[1px]"
+            role="dialog"
+            aria-modal="true"
+            onClick={() => setPreviewTplName(null)}
+          >
+            <div
+              className="w-full max-w-md rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-elevated space-y-3"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-code text-sm font-bold text-navy truncate">
+                    {previewTpl.name}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {previewTpl.language} &middot; {previewTpl.headerFormat} &middot;{" "}
+                    {previewTpl.status.toUpperCase()}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPreviewTplName(null)}
+                  className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-navy"
+                  aria-label="Close preview"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <WhatsAppBubblePreview
+                title={`${previewTpl.name} (${previewTpl.status.toUpperCase()})`}
+                bodyTemplate={normalizePositionalWaTags(previewTpl.bodyText)}
+                attachmentFormat={
+                  previewTpl.headerFormat === "DOCUMENT"
+                    ? "PDF"
+                    : previewTpl.headerFormat === "IMAGE"
+                    ? "IMAGE"
+                    : "NONE"
+                }
+                variables={{
+                  body_1: "Aarav Shetty",
+                  body_2:
+                    previewTpl.headerFormat === "NONE"
+                      ? "Trisha Vidya College, Katapadi"
+                      : "DISHA26-KAT-100001",
+                  body_3:
+                    previewTpl.headerFormat === "NONE"
+                      ? "https://trishaedu.com/"
+                      : "Trisha Vidya College, Katapadi",
+                  body_4: "Carry photo ID.",
+                }}
+              />
+            </div>
           </div>
         )}
       </CardContent>
