@@ -2,14 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   Palette,
-  Send,
   QrCode,
   ExternalLink,
   Users,
   CopyCheck,
   CheckCircle2,
   KeyRound,
-  MessageSquareText,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { Button } from "@/components/ui/button";
@@ -21,7 +19,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { SyncSheetButton } from "@/components/exams/sync-button";
+import { ExamWorkspaceToolbar } from "@/components/exams/sync-button";
 import { ExamActions } from "@/components/exams/exam-actions";
 import { formatIST } from "@/lib/utils";
 
@@ -138,27 +136,10 @@ export default async function ExamDetailPage({
           </div>
 
           {/* Bottom Toolbar: Primary Workflow Actions */}
-          <div className="flex flex-wrap items-center gap-2.5 pt-4 border-t border-[#E5E7EB]">
-            <SyncSheetButton examId={exam.id} disabled={!exam.spreadsheetId} />
-            <Button asChild variant="outline">
-              <Link href={`/exams/${exam.id}/template`}>
-                <Palette className="h-4 w-4 text-gold-dark" />
-                Template Studio
-              </Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href={`/exams/${exam.id}/messages`}>
-                <MessageSquareText className="h-4 w-4 text-gold-dark" />
-                Messages &amp; Previews
-              </Link>
-            </Button>
-            <Button asChild variant="gold" className="sm:ml-auto">
-              <Link href={`/exams/${exam.id}/dispatch`}>
-                <Send className="h-4 w-4" />
-                Send Hall Tickets
-              </Link>
-            </Button>
-          </div>
+          <ExamWorkspaceToolbar
+            examId={exam.id}
+            syncDisabled={!exam.spreadsheetId}
+          />
         </CardContent>
       </Card>
 
