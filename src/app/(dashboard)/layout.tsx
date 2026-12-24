@@ -1,22 +1,11 @@
+import { unstable_cache } from "next/cache";
 import { requireServerSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { DEFAULT_INSTITUTION } from "@/lib/constants";
 
-export default async function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const session = await requireServerSession();
-
-  let logoUrl: string | null = null;
-  let footerAddress: string = DEFAULT_INSTITUTION.address;
-  let footerHelpline: string = DEFAULT_INSTITUTION.helplinePhones;
-  let footerEmail: string = DEFAULT_INSTITUTION.defaultSupportEmail;
-  let lastSyncedAt: string | null = null;
-
-  try {
+const getShellMetadata = unstable_cache(
+  async () => {
     const [settings, latestExam] = await Promise.all([
       prisma.institutionSettings.findUnique({
         where: { id: "default" },
@@ -34,18 +23,37 @@ export default async function DashboardLayout({
       }),
     ]);
 
-    if (settings) {
-      logoUrl = settings.logoUrl;
-      footerAddress = settings.address;
-      footerHelpline = settings.helplinePhones;
-      footerEmail = settings.defaultSupportEmail;
-    }
-    if (latestExam?.lastSyncedAt) {
-      lastSyncedAt = latestExam.lastSyncedAt.toISOString();
-    }
+    return {
+      logoUrl: settings?.logoUrl ?? null,
+      footerAddress: settings?.address ?? DEFAULT_INSTITUTION.address,
+      footerHelpline: settings?.helplinePhones ?? DEFAULT_INSTITUTION.helplinePhones,
+      footerEmail: settings?.defaultSupportEmail ?? DEFAULT_INSTITUTION.defaultSupportEmail,
+      lastSyncedAt: latestExam?.lastSyncedAt?.toISOString() ?? null,
+    };
+  },
+  ["dashboard-shell-metadata"],
+  { revalidate: 60 }
+);
+
+export default async function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const session = await requireServerSession();
+
+  let meta = {
+    logoUrl: null as string | null,
+    footerAddress: DEFAULT_INSTITUTION.address as string,
+    footerHelpline: DEFAULT_INSTITUTION.helplinePhones as string,
+    footerEmail: DEFAULT_INSTITUTION.defaultSupportEmail as string,
+    lastSyncedAt: null as string | null,
+  };
+
+  try {
+    meta = await getShellMetadata();
   } catch (error) {
-    // Allow shell to render gracefully if DB isn't migrated yet
-    console.warn("[dashboard/layout] Could not load settings:", error);
+    console.warn("[dashboard/layout] Could not load cached settings:", error);
   }
 
   return (
@@ -55,11 +63,11 @@ export default async function DashboardLayout({
         email: session.email,
         role: session.role,
       }}
-      logoUrl={logoUrl}
-      lastSyncedAt={lastSyncedAt}
-      footerAddress={footerAddress}
-      footerHelpline={footerHelpline}
-      footerEmail={footerEmail}
+      logoUrl={meta.logoUrl}
+      lastSyncedAt={meta.lastSyncedAt}
+      footerAddress={meta.footerAddress}
+      footerHelpline={meta.footerHelpline}
+      footerEmail={meta.footerEmail}
     >
       {children}
     </DashboardShell>

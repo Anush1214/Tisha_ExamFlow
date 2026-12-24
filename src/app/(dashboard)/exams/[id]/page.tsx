@@ -22,6 +22,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { SyncSheetButton } from "@/components/exams/sync-button";
+import { ExamActions } from "@/components/exams/exam-actions";
 import { formatIST } from "@/lib/utils";
 
 export const metadata = { title: "Exam Workspace" };
@@ -60,8 +61,16 @@ export default async function ExamDetailPage({
         <CardContent className="p-6 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={exam.status === "ACTIVE" ? "success" : "outline"}>
-                {exam.status}
+              <Badge
+                variant={
+                  exam.status === "ACTIVE"
+                    ? "success"
+                    : exam.status === "ARCHIVED"
+                    ? "warning"
+                    : "outline"
+                }
+              >
+                {exam.status === "ARCHIVED" ? "DEACTIVATED" : exam.status}
               </Badge>
               <Badge variant="gold">Format: {exam.hallTicketFormat}</Badge>
               <Badge variant={exam.includeQrCode ? "info" : "outline"}>
@@ -130,6 +139,13 @@ export default async function ExamDetailPage({
                 Send Hall Tickets
               </Link>
             </Button>
+            <ExamActions
+              examId={exam.id}
+              examTitle={exam.title}
+              status={exam.status}
+              registrationCount={validCount + dupCount}
+              variant="workspace"
+            />
           </div>
         </CardContent>
       </Card>

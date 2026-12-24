@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { usePathname } from "next/navigation";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { DEFAULT_INSTITUTION } from "@/lib/constants";
@@ -26,6 +27,7 @@ export function DashboardShell({
   children,
 }: DashboardShellProps) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const pathname = usePathname();
 
   return (
     <div className="min-h-screen bg-canvas">
@@ -43,7 +45,9 @@ export function DashboardShell({
         />
 
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-7xl space-y-6">{children}</div>
+          <div key={pathname} className="mx-auto max-w-7xl space-y-6 animate-page-enter">
+            {children}
+          </div>
         </main>
 
         {/* Institutional Footer */}

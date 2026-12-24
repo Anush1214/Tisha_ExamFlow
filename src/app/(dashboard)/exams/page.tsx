@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { formatIST } from "@/lib/utils";
+import { ExamActions } from "@/components/exams/exam-actions";
 
 export const metadata = { title: "Exams" };
 
@@ -98,12 +99,14 @@ export default async function ExamsPage() {
                     variant={
                       exam.status === "ACTIVE"
                         ? "success"
+                        : exam.status === "ARCHIVED"
+                        ? "warning"
                         : exam.status === "COMPLETED"
                         ? "info"
                         : "outline"
                     }
                   >
-                    {exam.status}
+                    {exam.status === "ARCHIVED" ? "DEACTIVATED" : exam.status}
                   </Badge>
                 </div>
               </CardHeader>
@@ -133,22 +136,31 @@ export default async function ExamsPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button asChild variant="default" size="sm">
-                    <Link href={`/exams/${exam.id}`}>
-                      Open Workspace
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline" size="sm">
-                    <Link href={`/exams/${exam.id}/template`}>Template Studio</Link>
-                  </Button>
-                  <Button asChild variant="outline" size="sm">
-                    <Link href={`/exams/${exam.id}/messages`}>Messages</Link>
-                  </Button>
-                  <Button asChild variant="secondary" size="sm">
-                    <Link href={`/exams/${exam.id}/dispatch`}>Dispatch Center</Link>
-                  </Button>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#E5E7EB]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button asChild variant="default" size="sm">
+                      <Link href={`/exams/${exam.id}`}>
+                        Open Workspace
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </Button>
+                    <Button asChild variant="outline" size="sm">
+                      <Link href={`/exams/${exam.id}/template`}>Template Studio</Link>
+                    </Button>
+                    <Button asChild variant="outline" size="sm">
+                      <Link href={`/exams/${exam.id}/messages`}>Messages</Link>
+                    </Button>
+                    <Button asChild variant="secondary" size="sm">
+                      <Link href={`/exams/${exam.id}/dispatch`}>Dispatch Center</Link>
+                    </Button>
+                  </div>
+                  <ExamActions
+                    examId={exam.id}
+                    examTitle={exam.title}
+                    status={exam.status}
+                    registrationCount={exam._count.registrations}
+                    variant="compact"
+                  />
                 </div>
               </CardContent>
             </Card>
