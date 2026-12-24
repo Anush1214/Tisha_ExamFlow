@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Power,
   PowerOff,
@@ -28,6 +28,7 @@ export function ExamActions({
   variant = "compact",
 }: ExamActionsProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const [toggling, setToggling] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
@@ -67,10 +68,12 @@ export function ExamActions({
         return;
       }
       setConfirmOpen(false);
-      if (variant === "workspace") {
-        router.push("/exams");
+      // Always redirect away if the user deleted the exam they are currently viewing
+      if (pathname === `/exams/${examId}` || pathname.startsWith(`/exams/${examId}/`)) {
+        router.replace("/exams");
+      } else {
+        router.refresh();
       }
-      router.refresh();
     } finally {
       setDeleting(false);
     }
