@@ -53,7 +53,7 @@ export const DISHA_TEMPLATE_FIELDS: TemplateFieldConfig[] = [
   { id: "disha_parent", key: "parent_phone", label: "Parent Contact Number", xPct: 34.5, yPct: 43.6, fontSize: 12, fontWeight: "regular", color: "#0B1F3A", align: "left", maxWidthPct: 55 },
   { id: "disha_district", key: "district", label: "District", xPct: 34.5, yPct: 48.7, fontSize: 12, fontWeight: "regular", color: "#0B1F3A", align: "left", maxWidthPct: 55 },
   { id: "disha_centre", key: "venue", label: "Exam Centre", xPct: 34.5, yPct: 54.0, fontSize: 11, fontWeight: "bold", color: "#0B1F3A", align: "left", maxWidthPct: 55 },
-  { id: "disha_qr", key: "qr_code", label: "Verification QR Code", xPct: 80.5, yPct: 79.0, fontSize: 12, fontWeight: "regular", color: "#0B1F3A", align: "left", sizePct: 12 },
+  { id: "disha_qr", key: "qr_code", label: "Verification QR Code", xPct: 80.5, yPct: 79.0, fontSize: 12, fontWeight: "regular", color: "#0B1F3A", align: "left", sizePct: 14 },
 ];
 
 export { DEFAULT_HTML_TEMPLATE } from "@/lib/html-template-default";

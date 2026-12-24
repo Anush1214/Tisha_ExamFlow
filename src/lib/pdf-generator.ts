@@ -3,7 +3,15 @@ import path from "path";
 import QRCode from "qrcode";
 import Handlebars from "handlebars";
 import sharp, { type OverlayOptions } from "sharp";
-import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
+import {
+  PDFDocument,
+  PDFName,
+  PDFString,
+  StandardFonts,
+  rgb,
+  type PDFFont,
+  type PDFPage,
+} from "pdf-lib";
 import { buildVerifyUrl } from "@/lib/crypto";
 import { DEFAULT_INSTITUTION } from "@/lib/constants";
 import { formatIST } from "@/lib/utils";
@@ -49,11 +57,11 @@ export const A4_PNG_HEIGHT = 1754;
 export async function generateQrPngBuffer(verifyUrl: string): Promise<Buffer> {
   return QRCode.toBuffer(verifyUrl, {
     type: "png",
-    width: 360,
-    margin: 1,
+    width: 480,
+    margin: 2,
     errorCorrectionLevel: "M",
     color: {
-      dark: "#0B1F3A",
+      dark: "#000000",
       light: "#FFFFFF",
     },
   });
@@ -61,14 +69,40 @@ export async function generateQrPngBuffer(verifyUrl: string): Promise<Buffer> {
 
 export async function generateQrDataUri(verifyUrl: string): Promise<string> {
   return QRCode.toDataURL(verifyUrl, {
-    width: 360,
-    margin: 1,
+    width: 480,
+    margin: 2,
     errorCorrectionLevel: "M",
     color: {
-      dark: "#0B1F3A",
+      dark: "#000000",
       light: "#FFFFFF",
     },
   });
+}
+
+function addQrLinkAnnotation(
+  pdfDoc: PDFDocument,
+  page: PDFPage,
+  rect: { x: number; y: number; width: number; height: number },
+  url: string
+) {
+  const linkAnnot = pdfDoc.context.obj({
+    Type: "Annot",
+    Subtype: "Link",
+    Rect: [rect.x, rect.y, rect.x + rect.width, rect.y + rect.height],
+    Border: [0, 0, 0],
+    A: {
+      Type: "Action",
+      S: "URI",
+      URI: PDFString.of(url),
+    },
+  });
+  const linkRef = pdfDoc.context.register(linkAnnot);
+  const existing = page.node.get(PDFName.of("Annots"));
+  if (existing && "push" in existing && typeof existing.push === "function") {
+    existing.push(linkRef);
+  } else {
+    page.node.set(PDFName.of("Annots"), pdfDoc.context.obj([linkRef]));
+  }
 }
 
 function escapeXml(str: string): string {
@@ -227,9 +261,10 @@ export async function generateOverlayHallTicketPdf(params: {
   includeQrCode?: boolean;
 }): Promise<Buffer> {
   const includeQr = params.includeQrCode !== false;
-  const qrBuffer = includeQr
-    ? await generateQrPngBuffer(buildVerifyUrl(params.data.examId, params.data.hallTicketNo))
+  const verifyUrl = includeQr
+    ? buildVerifyUrl(params.data.examId, params.data.hallTicketNo)
     : null;
+  const qrBuffer = verifyUrl ? await generateQrPngBuffer(verifyUrl) : null;
   const values = buildMergeMap(params.data);
   const fields =
     params.fields && params.fields.length > 0 ? params.fields : DEFAULT_TEMPLATE_FIELDS;
@@ -262,7 +297,7 @@ export async function generateOverlayHallTicketPdf(params: {
       });
     }
   } else {
-    return generateStructuredTrishaPdf(params.data, qrBuffer);
+    return generateStructuredTrishaPdf(params.data, qrBuffer, verifyUrl);
   }
 
   const pageWidth = page.getWidth();
@@ -279,7 +314,17 @@ export async function generateOverlayHallTicketPdf(params: {
       const yFromTop = (field.yPct / 100) * pageHeight;
       const y = pageHeight - yFromTop - sizePt;
 
+      page.drawRectangle({
+        x: Math.max(0, x - 3),
+        y: Math.max(0, y - 3),
+        width: sizePt + 6,
+        height: sizePt + 6,
+        color: rgb(1, 1, 1),
+      });
       page.drawImage(qrImage, { x, y, width: sizePt, height: sizePt });
+      if (verifyUrl) {
+        addQrLinkAnnotation(pdfDoc, page, { x, y, width: sizePt, height: sizePt }, verifyUrl);
+      }
       continue;
     }
 
@@ -336,7 +381,8 @@ function loadLocalDefaultLogoBytes(): Buffer | null {
  */
 async function generateStructuredTrishaPdf(
   data: HallTicketRenderData,
-  qrBuffer: Buffer | null
+  qrBuffer: Buffer | null,
+  verifyUrl: string | null = null
 ): Promise<Buffer> {
   const pdfDoc = await PDFDocument.create();
   const page = pdfDoc.addPage([A4_WIDTH_PT, A4_HEIGHT_PT]);
@@ -528,10 +574,18 @@ async function generateStructuredTrishaPdf(
       width: qrSize,
       height: qrSize,
     });
-    page.drawText("GATE VERIFICATION QR", {
+    if (verifyUrl) {
+      addQrLinkAnnotation(
+        pdfDoc,
+        page,
+        { x: qrBoxX + 7, y: qrBoxY + 17, width: qrSize, height: qrSize },
+        verifyUrl
+      );
+    }
+    page.drawText("SCAN OR TAP TO VERIFY", {
       x: qrBoxX + 14,
       y: qrBoxY + 6,
-      size: 7.2,
+      size: 6.8,
       font: bold,
       color: slate,
     });
@@ -807,9 +861,10 @@ export async function generateHallTicketPng(params: {
   includeQrCode?: boolean;
 }): Promise<Buffer> {
   const includeQr = params.includeQrCode !== false;
-  const qrBuffer = includeQr
-    ? await generateQrPngBuffer(buildVerifyUrl(params.data.examId, params.data.hallTicketNo))
+  const verifyUrl = includeQr
+    ? buildVerifyUrl(params.data.examId, params.data.hallTicketNo)
     : null;
+  const qrBuffer = verifyUrl ? await generateQrPngBuffer(verifyUrl) : null;
 
   const isImageAsset =
     Boolean(params.templateAssetUrl) &&
