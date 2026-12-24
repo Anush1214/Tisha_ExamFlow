@@ -14,6 +14,17 @@ export interface SubjectMark {
   max?: string;
 }
 
+export interface AttemptCell {
+  max?: string;
+  secured: string;
+}
+
+export interface MatrixPaperRow {
+  paper: string;
+  subject: string;
+  cells: Record<string, AttemptCell>;
+}
+
 export interface StudentMarksData {
   subjects: SubjectMark[];
   total: string;
@@ -26,6 +37,10 @@ export interface StudentMarksData {
   importedName?: string;
   importedPhone?: string;
   sourceRow: number;
+  /** Optional multi-attempt (e.g. Mock 1, Mock 2, Test 1) matrix data */
+  attemptLabels?: string[];
+  matrixRows?: MatrixPaperRow[];
+  attemptTotals?: Record<string, { maxTotal: string; securedTotal: string }>;
 }
 
 export type MarksMatchStatus =
@@ -289,6 +304,100 @@ export function matchMarksRowsToRegistrations(params: {
       }))
       .filter((s) => s.scored.length > 0);
 
+    // Detect multi-attempt matrix columns such as:
+    // "Mock 1 - Accounting", "Mock 1 - Accounting Max", "Accounting (Mock 2)", "Mock 2 - Business Laws (Max)"
+    const attemptOrder: string[] = [];
+    const paperOrder: string[] = [];
+    const paperMap = new Map<string, MatrixPaperRow>();
+    const attemptPattern =
+      /^(mock\s*\d+|test\s*\d+|internal\s*\d+|paper\s*\d+|term\s*\d+|mid\s*\d+|final)\s*[-:|]\s*(.+)$/i;
+    const suffixAttemptPattern =
+      /^(.+?)\s*[\(\[]\s*(mock\s*\d+|test\s*\d+|internal\s*\d+|term\s*\d+|mid\s*\d+|final)\s*[\)\]]$/i;
+
+    for (const sIdx of subjectIndices) {
+      const rawHeader = (headers[sIdx] ?? "").trim();
+      const val = (row[sIdx] ?? "").trim();
+      if (!rawHeader) continue;
+
+      let attempt = "";
+      let rest = "";
+      const m1 = rawHeader.match(attemptPattern);
+      const m2 = rawHeader.match(suffixAttemptPattern);
+      if (m1?.[1] && m1?.[2]) {
+        attempt = m1[1].replace(/\s+/g, " ").toUpperCase();
+        rest = m1[2].trim();
+      } else if (m2?.[1] && m2?.[2]) {
+        attempt = m2[2].replace(/\s+/g, " ").toUpperCase();
+        rest = m2[1].trim();
+      } else {
+        continue;
+      }
+
+      const isMaxCol = /\b(max|max\s*marks|out\s*of)\b/i.test(rest);
+      const subjectClean = rest
+        .replace(/[\(\[]?\s*(max\s*marks|max|out\s*of)\s*[\)\]]?/gi, "")
+        .replace(/[-:|]\s*$/, "")
+        .trim();
+      if (!subjectClean) continue;
+
+      if (!attemptOrder.includes(attempt)) attemptOrder.push(attempt);
+      const subKey = subjectClean.toLowerCase();
+      if (!paperMap.has(subKey)) {
+        paperOrder.push(subKey);
+        paperMap.set(subKey, {
+          paper: `PAPER ${paperOrder.length}`,
+          subject: subjectClean,
+          cells: {},
+        });
+      }
+      const pRow = paperMap.get(subKey)!;
+      const existing = pRow.cells[attempt] ?? { secured: "—" };
+      if (isMaxCol) {
+        existing.max = val || "—";
+      } else {
+        existing.secured = val || "—";
+      }
+      pRow.cells[attempt] = existing;
+    }
+
+    const matrixRows =
+      attemptOrder.length > 0
+        ? paperOrder.map((k) => paperMap.get(k)!)
+        : undefined;
+
+    const attemptTotals: Record<string, { maxTotal: string; securedTotal: string }> | undefined =
+      matrixRows && attemptOrder.length > 0
+        ? Object.fromEntries(
+            attemptOrder.map((att) => {
+              let maxSum = 0;
+              let hasMax = false;
+              let secSum = 0;
+              let hasSec = false;
+              for (const mr of matrixRows) {
+                const cell = mr.cells[att];
+                if (!cell) continue;
+                const mv = Number(cell.max);
+                const sv = Number(cell.secured);
+                if (cell.max && Number.isFinite(mv)) {
+                  maxSum += mv;
+                  hasMax = true;
+                }
+                if (cell.secured && Number.isFinite(sv)) {
+                  secSum += sv;
+                  hasSec = true;
+                }
+              }
+              return [
+                att,
+                {
+                  maxTotal: hasMax ? String(maxSum) : "—",
+                  securedTotal: hasSec ? String(secSum) : "—",
+                },
+              ];
+            })
+          )
+        : undefined;
+
     // Calculate numeric total if not explicitly supplied
     let total = totalIdx >= 0 ? (row[totalIdx] ?? "").trim() : "";
     if (!total && subjects.length > 0) {
@@ -320,6 +429,9 @@ export function matchMarksRowsToRegistrations(params: {
       importedName: importedName || undefined,
       importedPhone: importedPhone || undefined,
       sourceRow,
+      attemptLabels: attemptOrder.length > 0 ? attemptOrder : undefined,
+      matrixRows,
+      attemptTotals,
     };
 
     let status: MarksMatchStatus = "VERIFIED";
@@ -635,37 +747,217 @@ export async function generateMarksReportPdf(params: {
     if (verifyUrl) addQrLinkAnnotation(pdfDoc, page, { x: qx + 5, y: qy + 5, width: qs, height: qs }, verifyUrl);
   }
 
-  // Subject-wise Marks Table
-  let y = topY - 110;
-  page.drawText("SUBJECT-WISE PERFORMANCE", { x: cardX + 22, y: y + 6, size: 9, font: bold, color: navy });
+  // Subject-wise Marks Table (Multi-Attempt Mock Matrix OR Standard Single-Attempt Table)
+  let y = topY - 108;
   const tblX = cardX + 22;
   const tblW = cardW - 44;
-  const rowH = 28;
-  page.drawRectangle({ x: tblX, y: y - rowH, width: tblW, height: rowH, color: navy });
-  page.drawText("SUBJECT / SECTION", { x: tblX + 12, y: y - 18, size: 9, font: bold, color: rgb(1, 1, 1) });
-  page.drawText("MARKS OBTAINED", { x: tblX + tblW - 135, y: y - 18, size: 9, font: bold, color: rgb(1, 1, 1) });
-  y -= rowH;
 
-  const subjects =
-    params.data.marks.subjects.length > 0
-      ? params.data.marks.subjects
-      : [{ name: "Overall Score", scored: params.data.marks.total, max: params.data.marks.maxTotal }];
+  const hasMatrix =
+    Array.isArray(params.data.marks.attemptLabels) &&
+    params.data.marks.attemptLabels.length > 0 &&
+    Array.isArray(params.data.marks.matrixRows) &&
+    params.data.marks.matrixRows.length > 0;
 
-  subjects.slice(0, 12).forEach((s, idx) => {
+  if (hasMatrix) {
+    const attempts = params.data.marks.attemptLabels!;
+    const mRows = params.data.marks.matrixRows!;
+    const goldBanner = rgb(0.988, 0.78, 0.016); // warm Trisha gold
+    const peach = rgb(0.949, 0.616, 0.369); // crisp peach header like sample report
+    const darkRed = rgb(0.725, 0.11, 0.11);
+    const black = rgb(0.05, 0.05, 0.05);
+
+    const paperColW = 58;
+    const subjColW = attempts.length <= 2 ? 150 : 120;
+    const attGroupW = (tblW - paperColW - subjColW) / attempts.length;
+    const subColW = attGroupW / 2;
+
+    // Row 1: Yellow NAME banner
+    const nameH = 26;
     page.drawRectangle({
       x: tblX,
-      y: y - rowH,
+      y: y - nameH,
       width: tblW,
-      height: rowH,
-      color: idx % 2 === 0 ? rgb(1, 1, 1) : rgb(0.98, 0.973, 0.961),
-      borderColor: border,
-      borderWidth: 0.7,
+      height: nameH,
+      color: goldBanner,
+      borderColor: black,
+      borderWidth: 1.2,
     });
-    page.drawText(s.name, { x: tblX + 12, y: y - 18, size: 10, font: regular, color: navy });
-    const scoreTxt = s.max ? `${s.scored} / ${s.max}` : s.scored;
-    page.drawText(scoreTxt, { x: tblX + tblW - 120, y: y - 18, size: 10.5, font: bold, color: navy });
+    page.drawText(`NAME : ${params.data.studentName}`, {
+      x: tblX + 10,
+      y: y - 17,
+      size: 10.5,
+      font: serifBold,
+      color: black,
+    });
+    const htLabel = `HT NO : ${params.data.hallTicketNo}`;
+    const htW = monoBold.widthOfTextAtSize(htLabel, 8.5);
+    page.drawText(htLabel, {
+      x: tblX + tblW - htW - 10,
+      y: y - 17,
+      size: 8.5,
+      font: monoBold,
+      color: navy,
+    });
+    y -= nameH;
+
+    // Row 2: Peach Title Row
+    const titleH = 24;
+    const reportHeading = `${attempts.join(" & ")} EXAM REPORT`;
+    page.drawRectangle({
+      x: tblX,
+      y: y - titleH,
+      width: tblW,
+      height: titleH,
+      color: peach,
+      borderColor: black,
+      borderWidth: 1.1,
+    });
+    const rhSize = fitText(reportHeading, serifBold, 11, tblW - 20);
+    const rhW = serifBold.widthOfTextAtSize(reportHeading, rhSize);
+    page.drawText(reportHeading, {
+      x: tblX + (tblW - rhW) / 2,
+      y: y - 16,
+      size: rhSize,
+      font: serifBold,
+      color: black,
+    });
+    y -= titleH;
+
+    // Row 3 & 4: Grouped Headers (PAPER | SUBJECT | [ATTEMPT -> MAX MARKS | MARKS SECURED])
+    const hdrTopH = 22;
+    const hdrSubH = 26;
+    const fullHdrH = hdrTopH + hdrSubH;
+
+    page.drawRectangle({ x: tblX, y: y - fullHdrH, width: paperColW, height: fullHdrH, color: peach, borderColor: black, borderWidth: 1 });
+    page.drawText("PAPER", { x: tblX + (paperColW - serifBold.widthOfTextAtSize("PAPER", 9)) / 2, y: y - fullHdrH / 2 - 3, size: 9, font: serifBold, color: black });
+
+    page.drawRectangle({ x: tblX + paperColW, y: y - fullHdrH, width: subjColW, height: fullHdrH, color: peach, borderColor: black, borderWidth: 1 });
+    page.drawText("SUBJECT", { x: tblX + paperColW + 10, y: y - fullHdrH / 2 - 3, size: 9, font: serifBold, color: black });
+
+    attempts.forEach((att, aIdx) => {
+      const ax = tblX + paperColW + subjColW + aIdx * attGroupW;
+      page.drawRectangle({ x: ax, y: y - hdrTopH, width: attGroupW, height: hdrTopH, color: peach, borderColor: black, borderWidth: 1 });
+      const aw = serifBold.widthOfTextAtSize(att, 9.5);
+      page.drawText(att, { x: ax + (attGroupW - aw) / 2, y: y - 14.5, size: 9.5, font: serifBold, color: black });
+
+      page.drawRectangle({ x: ax, y: y - fullHdrH, width: subColW, height: hdrSubH, color: peach, borderColor: black, borderWidth: 1 });
+      page.drawText("MAX", { x: ax + (subColW - serifBold.widthOfTextAtSize("MAX", 8)) / 2, y: y - hdrTopH - 10.5, size: 8, font: serifBold, color: black });
+      page.drawText("MARKS", { x: ax + (subColW - serifBold.widthOfTextAtSize("MARKS", 8)) / 2, y: y - hdrTopH - 20.5, size: 8, font: serifBold, color: black });
+
+      page.drawRectangle({ x: ax + subColW, y: y - fullHdrH, width: subColW, height: hdrSubH, color: peach, borderColor: black, borderWidth: 1 });
+      page.drawText("MARKS", { x: ax + subColW + (subColW - serifBold.widthOfTextAtSize("MARKS", 8)) / 2, y: y - hdrTopH - 10.5, size: 8, font: serifBold, color: black });
+      page.drawText("SECURED", { x: ax + subColW + (subColW - serifBold.widthOfTextAtSize("SECURED", 7.8)) / 2, y: y - hdrTopH - 20.5, size: 7.8, font: serifBold, color: black });
+    });
+    y -= fullHdrH;
+
+    // Body rows
+    const dataRowH = 26;
+    mRows.slice(0, 12).forEach((mr) => {
+      page.drawRectangle({ x: tblX, y: y - dataRowH, width: paperColW, height: dataRowH, color: rgb(1, 1, 1), borderColor: black, borderWidth: 0.9 });
+      const pTxt = mr.paper;
+      page.drawText(pTxt, { x: tblX + (paperColW - regular.widthOfTextAtSize(pTxt, 8.8)) / 2, y: y - 16.5, size: 8.8, font: regular, color: black });
+
+      page.drawRectangle({ x: tblX + paperColW, y: y - dataRowH, width: subjColW, height: dataRowH, color: rgb(1, 1, 1), borderColor: black, borderWidth: 0.9 });
+      const sSize = fitText(mr.subject, regular, 9.2, subjColW - 14);
+      page.drawText(mr.subject, { x: tblX + paperColW + 8, y: y - 16.5, size: sSize, font: regular, color: black });
+
+      attempts.forEach((att, aIdx) => {
+        const ax = tblX + paperColW + subjColW + aIdx * attGroupW;
+        const cell = mr.cells[att] ?? { max: "—", secured: "—" };
+        const maxStr = cell.max || "—";
+        const secStr = cell.secured || "—";
+        const isAbsent = /^(absent|ab)$/i.test(secStr.trim());
+
+        page.drawRectangle({ x: ax, y: y - dataRowH, width: subColW, height: dataRowH, color: rgb(1, 1, 1), borderColor: black, borderWidth: 0.9 });
+        const mSz = fitText(maxStr, regular, 9.2, subColW - 8);
+        page.drawText(maxStr, { x: ax + (subColW - regular.widthOfTextAtSize(maxStr, mSz)) / 2, y: y - 16.5, size: mSz, font: regular, color: black });
+
+        page.drawRectangle({ x: ax + subColW, y: y - dataRowH, width: subColW, height: dataRowH, color: rgb(1, 1, 1), borderColor: black, borderWidth: 0.9 });
+        const secFont = isAbsent ? serifBold : regular;
+        const secSz = fitText(secStr, secFont, 9.2, subColW - 8);
+        page.drawText(secStr, {
+          x: ax + subColW + (subColW - secFont.widthOfTextAtSize(secStr, secSz)) / 2,
+          y: y - 16.5,
+          size: secSz,
+          font: secFont,
+          color: isAbsent ? darkRed : black,
+        });
+      });
+
+      y -= dataRowH;
+    });
+
+    // GRAND TOTAL row
+    const totalRowH = 28;
+    page.drawRectangle({ x: tblX, y: y - totalRowH, width: paperColW + subjColW, height: totalRowH, color: rgb(1, 1, 1), borderColor: black, borderWidth: 1.2 });
+    const gtTxt = "GRAND TOTAL";
+    page.drawText(gtTxt, {
+      x: tblX + (paperColW + subjColW - serifBold.widthOfTextAtSize(gtTxt, 10)) / 2,
+      y: y - 18,
+      size: 10,
+      font: serifBold,
+      color: black,
+    });
+
+    attempts.forEach((att, aIdx) => {
+      const ax = tblX + paperColW + subjColW + aIdx * attGroupW;
+      const tot = params.data.marks.attemptTotals?.[att] ?? { maxTotal: "—", securedTotal: "—" };
+      page.drawRectangle({ x: ax, y: y - totalRowH, width: subColW, height: totalRowH, color: rgb(1, 1, 1), borderColor: black, borderWidth: 1.2 });
+      page.drawText(tot.maxTotal, {
+        x: ax + (subColW - serifBold.widthOfTextAtSize(tot.maxTotal, 10.5)) / 2,
+        y: y - 18,
+        size: 10.5,
+        font: serifBold,
+        color: black,
+      });
+
+      page.drawRectangle({ x: ax + subColW, y: y - totalRowH, width: subColW, height: totalRowH, color: rgb(1, 1, 1), borderColor: black, borderWidth: 1.2 });
+      page.drawText(tot.securedTotal, {
+        x: ax + subColW + (subColW - serifBold.widthOfTextAtSize(tot.securedTotal, 10.5)) / 2,
+        y: y - 18,
+        size: 10.5,
+        font: serifBold,
+        color: black,
+      });
+    });
+
+    y -= totalRowH;
+  } else {
+    page.drawText("SUBJECT-WISE PERFORMANCE", { x: cardX + 22, y: y + 6, size: 9, font: bold, color: navy });
+    const rowH = 28;
+    page.drawRectangle({ x: tblX, y: y - rowH, width: tblW, height: rowH, color: navy });
+    page.drawText("SUBJECT / SECTION", { x: tblX + 12, y: y - 18, size: 9, font: bold, color: rgb(1, 1, 1) });
+    page.drawText("MARKS OBTAINED", { x: tblX + tblW - 135, y: y - 18, size: 9, font: bold, color: rgb(1, 1, 1) });
     y -= rowH;
-  });
+
+    const subjects =
+      params.data.marks.subjects.length > 0
+        ? params.data.marks.subjects
+        : [{ name: "Overall Score", scored: params.data.marks.total, max: params.data.marks.maxTotal }];
+
+    subjects.slice(0, 12).forEach((s, idx) => {
+      page.drawRectangle({
+        x: tblX,
+        y: y - rowH,
+        width: tblW,
+        height: rowH,
+        color: idx % 2 === 0 ? rgb(1, 1, 1) : rgb(0.98, 0.973, 0.961),
+        borderColor: border,
+        borderWidth: 0.7,
+      });
+      page.drawText(s.name, { x: tblX + 12, y: y - 18, size: 10, font: regular, color: navy });
+      const scoreTxt = s.max ? `${s.scored} / ${s.max}` : s.scored;
+      const isAbsent = /^(absent|ab)$/i.test(s.scored.trim());
+      page.drawText(scoreTxt, {
+        x: tblX + tblW - 120,
+        y: y - 18,
+        size: 10.5,
+        font: bold,
+        color: isAbsent ? rgb(0.725, 0.11, 0.11) : navy,
+      });
+      y -= rowH;
+    });
+  }
 
   // Summary Strip
   y -= 18;

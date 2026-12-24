@@ -39,19 +39,58 @@ export async function GET(
 
     const marks: StudentMarksData = (reg?.marksJson as unknown as StudentMarksData | null) ?? {
       subjects: [
-        { name: "Mathematics", scored: "92", max: "100" },
-        { name: "Physics", scored: "88", max: "100" },
-        { name: "Chemistry", scored: "90", max: "100" },
-        { name: "English", scored: "86", max: "100" },
+        { name: "Accounting", scored: "45", max: "100" },
+        { name: "Business Laws", scored: "55", max: "100" },
+        { name: "Quantitative Aptitude", scored: "60", max: "100" },
+        { name: "Business Economics", scored: "65", max: "100" },
       ],
-      total: "356",
+      total: "225",
       maxTotal: "400",
-      percentage: "89.0%",
-      grade: "A+",
-      rank: "4",
+      percentage: "56.3%",
+      grade: "B+",
+      rank: "—",
       resultStatus: "PASS",
-      remarks: "Sample preview scorecard",
+      remarks: "Sample Mock 1 & Mock 2 preview",
       sourceRow: 0,
+      attemptLabels: ["MOCK 1", "MOCK 2"],
+      matrixRows: [
+        {
+          paper: "PAPER 1",
+          subject: "Accounting",
+          cells: {
+            "MOCK 1": { max: "100", secured: "40" },
+            "MOCK 2": { max: "100", secured: "45" },
+          },
+        },
+        {
+          paper: "PAPER 2",
+          subject: "Business Laws",
+          cells: {
+            "MOCK 1": { max: "100", secured: "Absent" },
+            "MOCK 2": { max: "100", secured: "55" },
+          },
+        },
+        {
+          paper: "PAPER 3",
+          subject: "Quantitative Aptitude",
+          cells: {
+            "MOCK 1": { max: "—", secured: "Assignment" },
+            "MOCK 2": { max: "100", secured: "60" },
+          },
+        },
+        {
+          paper: "PAPER 4",
+          subject: "Business Economics",
+          cells: {
+            "MOCK 1": { max: "—", secured: "Assignment" },
+            "MOCK 2": { max: "100", secured: "65" },
+          },
+        },
+      ],
+      attemptTotals: {
+        "MOCK 1": { maxTotal: "200", securedTotal: "40" },
+        "MOCK 2": { maxTotal: "400", securedTotal: "225" },
+      },
     };
 
     const outputFormat: "PDF" | "IMAGE" =

@@ -404,7 +404,7 @@ export function MarksReportsStudio({ exam, students }: Props) {
                       rows={5}
                       value={csvText}
                       onChange={(e) => setCsvText(e.target.value)}
-                      placeholder={`Hall Ticket No,Student Name,Maths,Physics,Total,Max Marks,Grade,Rank\nDISHA26-KAT-100001,Arya G Bhat,92,88,180,200,A+,1`}
+                      placeholder={`Hall Ticket No,Student Name,Mock 1 - Accounting Max,Mock 1 - Accounting,Mock 2 - Accounting Max,Mock 2 - Accounting,Mock 1 - Business Laws Max,Mock 1 - Business Laws,Mock 2 - Business Laws Max,Mock 2 - Business Laws\nDISHA26-KAT-100001,Arya G Bhat,100,40,100,45,100,Absent,100,55`}
                       className="w-full rounded-md border border-[#D1D5DB] bg-white px-3 py-2 text-xs font-code focus:outline-none focus:ring-2 focus:ring-gold"
                     />
                   </div>
