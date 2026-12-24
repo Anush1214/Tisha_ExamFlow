@@ -47,6 +47,7 @@ enum GateAttendanceStatus {
 enum DispatchJobType {
   CONFIRMATION
   HALL_TICKET
+  MARKS_REPORT
 }
 
 enum DispatchJobStatus {
@@ -198,6 +199,18 @@ model Exam {
   msg91HallTicketNamespaceOverride String?   @map("msg91_hall_ticket_namespace_override")
   msg91HallTicketPreviewText    String?      @db.Text @map("msg91_hall_ticket_preview_text")
 
+  // Stage 3 — Optional Final Marks Report / Scorecard config
+  marksSheetUrl                 String?      @map("marks_sheet_url")
+  marksSheetTabName             String?      @map("marks_sheet_tab_name")
+  reportFormat                  HallTicketOutputFormat @default(PDF) @map("report_format")
+  reportIncludeQrCode           Boolean      @default(true) @map("report_include_qr_code")
+  reportTemplateAssetUrl        String?      @map("report_template_asset_url")
+  reportTemplateFieldsJson      Json?        @map("report_template_fields_json")
+  reportEmailSubject            String?      @map("report_email_subject")
+  reportEmailBody               String?      @db.Text @map("report_email_body")
+  msg91ReportTemplateOverride   String?      @map("msg91_report_template_override")
+  msg91ReportNamespaceOverride  String?      @map("msg91_report_namespace_override")
+
   status                        ExamStatus   @default(DRAFT)
   createdAt                     DateTime     @default(now()) @map("created_at")
   updatedAt                     DateTime     @updatedAt @map("updated_at")
@@ -249,6 +262,17 @@ model StudentRegistration {
   htStudentWaStatus  String?              @map("ht_student_wa_status")
   htParentWaStatus   String?              @map("ht_parent_wa_status")
   htSentAt           DateTime?            @map("ht_sent_at")
+
+  // Stage 3 — Optional Final Marks Report / Scorecard
+  marksJson             Json?             @map("marks_json")
+  marksMatchStatus      String?           @map("marks_match_status") // VERIFIED | MISMATCH_NAME | MISMATCH_PHONE | DUPLICATE_ROW
+  marksMatchNote        String?           @map("marks_match_note")
+  reportStoragePath     String?           @map("report_storage_path")
+  reportPublicUrl       String?           @map("report_public_url")
+  reportEmailStatus     String?           @map("report_email_status")
+  reportStudentWaStatus String?           @map("report_student_wa_status")
+  reportParentWaStatus  String?           @map("report_parent_wa_status")
+  reportSentAt          DateTime?         @map("report_sent_at")
 
   // Gate Attendance
   gateAttendance     GateAttendanceStatus @default(PENDING) @map("gate_attendance")

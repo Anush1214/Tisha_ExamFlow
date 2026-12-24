@@ -11,6 +11,7 @@ import {
   MessageSquareText,
   Send,
   X,
+  Award,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -133,6 +134,12 @@ export function ExamWorkspaceToolbar({
           <Link href={`/exams/${examId}/messages`}>
             <MessageSquareText className="h-4 w-4 text-gold-dark" />
             Messages &amp; Previews
+          </Link>
+        </Button>
+        <Button asChild variant="outline">
+          <Link href={`/exams/${examId}/reports`}>
+            <Award className="h-4 w-4 text-gold-dark" />
+            Marks &amp; Reports
           </Link>
         </Button>
         <Button asChild variant="gold" className="sm:ml-auto">
