@@ -20,6 +20,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ExamWorkspaceToolbar } from "@/components/exams/sync-button";
+import { RegistrationsTable } from "@/components/exams/registrations-table";
 import { ExamActions } from "@/components/exams/exam-actions";
 import { formatIST } from "@/lib/utils";
 
@@ -196,63 +197,24 @@ export default async function ExamDetailPage({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {exam.registrations.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-[#D1D5DB] bg-canvas/70 p-8 text-center text-sm text-slate-500">
-              No registrations synced yet. Share the Google Sheet with your Service Account bot and click <strong>Sync Sheet Now</strong>.
-            </div>
-          ) : (
-            <div className="overflow-x-auto rounded-lg border border-[#E5E7EB]">
-              <table className="w-full text-xs">
-                <thead className="bg-navy text-white">
-                  <tr>
-                    <th className="px-3 py-2.5 text-left font-semibold">Row</th>
-                    <th className="px-3 py-2.5 text-left font-semibold">Hall Ticket No</th>
-                    <th className="px-3 py-2.5 text-left font-semibold">Student Name</th>
-                    <th className="px-3 py-2.5 text-left font-semibold">Phone / Email</th>
-                    <th className="px-3 py-2.5 text-left font-semibold">Stage 1 Confirm</th>
-                    <th className="px-3 py-2.5 text-left font-semibold">Stage 2 HT</th>
-                    <th className="px-3 py-2.5 text-left font-semibold">Gate</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E5E7EB] bg-white">
-                  {exam.registrations.map((r) => (
-                    <tr key={r.id} className={r.isDuplicate ? "bg-amber-50/40" : ""}>
-                      <td className="px-3 py-2.5 font-code text-slate-500">
-                        {r.sheetRowIndex}
-                      </td>
-                      <td className="px-3 py-2.5 font-code font-semibold text-navy whitespace-nowrap">
-                        {r.isDuplicate ? (
-                          <Badge variant="warning">REPEAT (Row {r.duplicateOfRow})</Badge>
-                        ) : (
-                          r.hallTicketNo
-                        )}
-                      </td>
-                      <td className="px-3 py-2.5 font-medium text-navy">{r.fullName}</td>
-                      <td className="px-3 py-2.5 text-slate-600">
-                        <div className="font-code">{r.studentPhoneE164 || "—"}</div>
-                        <div className="text-[11px]">{r.email || "—"}</div>
-                      </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap">
-                        <div>E: {r.ackEmailStatus || "—"}</div>
-                        <div>WA: {r.ackWaStatus || "—"}</div>
-                      </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap">
-                        <div>E: {r.htEmailStatus || "—"}</div>
-                        <div>WA: {r.htStudentWaStatus || "—"}</div>
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <Badge
-                          variant={r.gateAttendance === "PRESENT" ? "success" : "outline"}
-                        >
-                          {r.gateAttendance}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <RegistrationsTable
+            examId={exam.id}
+            rows={exam.registrations.map((r) => ({
+              id: r.id,
+              sheetRowIndex: r.sheetRowIndex,
+              isDuplicate: r.isDuplicate,
+              duplicateOfRow: r.duplicateOfRow,
+              hallTicketNo: r.hallTicketNo,
+              fullName: r.fullName,
+              email: r.email,
+              studentPhoneE164: r.studentPhoneE164,
+              ackEmailStatus: r.ackEmailStatus,
+              ackWaStatus: r.ackWaStatus,
+              htEmailStatus: r.htEmailStatus,
+              htStudentWaStatus: r.htStudentWaStatus,
+              gateAttendance: r.gateAttendance,
+            }))}
+          />
         </CardContent>
       </Card>
     </div>

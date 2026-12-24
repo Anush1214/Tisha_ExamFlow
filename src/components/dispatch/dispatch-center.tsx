@@ -116,6 +116,26 @@ export function DispatchCenter({
   const [parentWaCh, setParentWaCh] = React.useState(true);
   const [target, setTarget] = React.useState<"PENDING" | "SELECTED" | "FAILED">("PENDING");
 
+  // Pre-select specific students when routed from the Exam Workspace checklist (?selected=id1,id2)
+  React.useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const raw = params.get("selected");
+      if (!raw) return;
+      const validIds = new Set(initialRows.filter((r) => !r.isDuplicate).map((r) => r.id));
+      const parsed = raw
+        .split(",")
+        .map((s) => s.trim())
+        .filter((id) => validIds.has(id));
+      if (parsed.length > 0) {
+        setSelectedIds(new Set(parsed));
+        setTarget("SELECTED");
+      }
+    } catch {
+      // Ignore invalid query string
+    }
+  }, [initialRows]);
+
   const [activeJob, setActiveJob] = React.useState<DispatchJobDTO | null>(initialJob);
   const [runningLoop, setRunningLoop] = React.useState(false);
   const [dryRunning, setDryRunning] = React.useState(false);
