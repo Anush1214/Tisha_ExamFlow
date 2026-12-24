@@ -36,7 +36,7 @@ import {
   DEFAULT_REPORT_FIELDS,
   REPORT_PLACEHOLDER_FIELDS,
   type StudentMarksData,
-} from "@/lib/marks-report";
+} from "@/lib/marks-report-defaults";
 import type { TemplateFieldConfig } from "@/lib/template-defaults";
 
 export interface ReportStudentRow {

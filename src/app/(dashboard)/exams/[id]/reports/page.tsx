@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { MarksReportsStudio, type ReportStudentRow } from "@/components/reports/marks-reports-studio";
-import type { StudentMarksData } from "@/lib/marks-report";
+import type { StudentMarksData } from "@/lib/marks-report-defaults";
 import type { TemplateFieldConfig } from "@/lib/template-defaults";
 
 export const metadata = { title: "Final Marks Reports" };
