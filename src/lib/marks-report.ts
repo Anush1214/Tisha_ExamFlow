@@ -338,14 +338,29 @@ export function matchMarksRowsToRegistrations(params: {
           )
         : undefined;
 
-    // Calculate numeric total if not explicitly supplied
+    // Calculate numeric total safely:
+    // - For multi-attempt matrix mode, sum ONLY securedTotals and maxTotals separately (never add Max columns into Secured total).
+    // - For standard flat sheets, sum numeric subject cells.
     let total = totalIdx >= 0 ? (row[totalIdx] ?? "").trim() : "";
-    if (!total && subjects.length > 0) {
+    let maxTotal = maxTotalIdx >= 0 ? (row[maxTotalIdx] ?? "").trim() : undefined;
+
+    if (attemptTotals && attemptOrder.length > 0) {
+      if (!total) {
+        const secNums = attemptOrder
+          .map((att) => Number(attemptTotals[att]?.securedTotal))
+          .filter((n) => Number.isFinite(n));
+        if (secNums.length > 0) total = String(secNums.reduce((a, b) => a + b, 0));
+      }
+      if (!maxTotal) {
+        const maxNums = attemptOrder
+          .map((att) => Number(attemptTotals[att]?.maxTotal))
+          .filter((n) => Number.isFinite(n));
+        if (maxNums.length > 0) maxTotal = String(maxNums.reduce((a, b) => a + b, 0));
+      }
+    } else if (!total && subjects.length > 0) {
       const nums = subjects.map((s) => Number(s.scored)).filter((n) => Number.isFinite(n));
       if (nums.length > 0) total = String(nums.reduce((a, b) => a + b, 0));
     }
-
-    const maxTotal = maxTotalIdx >= 0 ? (row[maxTotalIdx] ?? "").trim() : undefined;
     let percentage = pctIdx >= 0 ? (row[pctIdx] ?? "").trim() : "";
     if (!percentage && total && maxTotal) {
       const t = Number(total);
