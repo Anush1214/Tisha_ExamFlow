@@ -58,68 +58,87 @@ export default async function ExamDetailPage({
     <div className="space-y-6">
       {/* Header Action Card */}
       <Card>
-        <CardContent className="p-6 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-2 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge
-                variant={
-                  exam.status === "ACTIVE"
-                    ? "success"
-                    : exam.status === "ARCHIVED"
-                    ? "warning"
-                    : "outline"
-                }
-              >
-                {exam.status === "ARCHIVED" ? "DEACTIVATED" : exam.status}
-              </Badge>
-              <Badge variant="gold">Format: {exam.hallTicketFormat}</Badge>
-              <Badge variant={exam.includeQrCode ? "info" : "outline"}>
-                QR: {exam.includeQrCode ? "ON" : "OFF"}
-              </Badge>
-              <span className="font-code text-xs text-slate-600 bg-canvas border border-[#E5E7EB] px-2 py-0.5 rounded">
-                {exam.regFormatPattern}
-              </span>
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-gold-dark bg-gold-soft border border-gold-border px-2 py-0.5 rounded">
-                <KeyRound className="h-3 w-3" />
-                Gate PIN: <strong className="font-code">{exam.gatePin}</strong>
-              </span>
+        <CardContent className="p-6 space-y-5">
+          {/* Top Row: Badges + Title/Details on Left, Deactivate/Delete on Right */}
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="space-y-2 min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge
+                  variant={
+                    exam.status === "ACTIVE"
+                      ? "success"
+                      : exam.status === "ARCHIVED"
+                      ? "warning"
+                      : "outline"
+                  }
+                >
+                  {exam.status === "ARCHIVED" ? "DEACTIVATED" : exam.status}
+                </Badge>
+                <Badge variant="gold">Format: {exam.hallTicketFormat}</Badge>
+                <Badge variant={exam.includeQrCode ? "info" : "outline"}>
+                  QR: {exam.includeQrCode ? "ON" : "OFF"}
+                </Badge>
+                <span className="font-code text-xs text-slate-600 bg-canvas border border-[#E5E7EB] px-2 py-0.5 rounded whitespace-nowrap">
+                  {exam.regFormatPattern}
+                </span>
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-gold-dark bg-gold-soft border border-gold-border px-2 py-0.5 rounded whitespace-nowrap">
+                  <KeyRound className="h-3 w-3 shrink-0" />
+                  Gate PIN: <strong className="font-code">{exam.gatePin}</strong>
+                </span>
+              </div>
+
+              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-navy leading-tight">
+                {exam.title}
+              </h2>
+
+              <p className="text-sm text-slate-600">
+                {exam.campus} &middot; {formatIST(exam.examDate)} &middot;{" "}
+                {exam.reportingTime || "Time TBA"} &middot; Sender:{" "}
+                <span className="font-medium text-navy">
+                  {exam.emailAccount?.fromEmail || "Unassigned"}
+                </span>
+              </p>
+
+              <div className="flex flex-wrap items-center gap-4 text-xs pt-0.5">
+                {exam.googleSheetUrl && (
+                  <a
+                    href={exam.googleSheetUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-status-info hover:underline"
+                  >
+                    Open Google Sheet <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+                {exam.googleFormUrl && (
+                  <a
+                    href={exam.googleFormUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-status-info hover:underline"
+                  >
+                    Open Google Form <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+                <span className="text-slate-500">
+                  Last Sync: {formatIST(exam.lastSyncedAt, { hour: "2-digit", minute: "2-digit" })}
+                </span>
+              </div>
             </div>
-            <h2 className="font-serif text-2xl font-bold text-navy">{exam.title}</h2>
-            <p className="text-sm text-slate-600">
-              {exam.campus} &middot; {formatIST(exam.examDate)} &middot;{" "}
-              {exam.reportingTime || "Time TBA"} &middot; Sender:{" "}
-              <span className="font-medium text-navy">
-                {exam.emailAccount?.fromEmail || "Unassigned"}
-              </span>
-            </p>
-            <div className="flex flex-wrap items-center gap-3 text-xs">
-              {exam.googleSheetUrl && (
-                <a
-                  href={exam.googleSheetUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-status-info hover:underline"
-                >
-                  Open Google Sheet <ExternalLink className="h-3 w-3" />
-                </a>
-              )}
-              {exam.googleFormUrl && (
-                <a
-                  href={exam.googleFormUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-status-info hover:underline"
-                >
-                  Open Google Form <ExternalLink className="h-3 w-3" />
-                </a>
-              )}
-              <span className="text-slate-500">
-                Last Sync: {formatIST(exam.lastSyncedAt, { hour: "2-digit", minute: "2-digit" })}
-              </span>
+
+            <div className="shrink-0">
+              <ExamActions
+                examId={exam.id}
+                examTitle={exam.title}
+                status={exam.status}
+                registrationCount={validCount + dupCount}
+                variant="compact"
+              />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-start gap-2.5 shrink-0">
+          {/* Bottom Toolbar: Primary Workflow Actions */}
+          <div className="flex flex-wrap items-center gap-2.5 pt-4 border-t border-[#E5E7EB]">
             <SyncSheetButton examId={exam.id} disabled={!exam.spreadsheetId} />
             <Button asChild variant="outline">
               <Link href={`/exams/${exam.id}/template`}>
@@ -133,19 +152,12 @@ export default async function ExamDetailPage({
                 Messages &amp; Previews
               </Link>
             </Button>
-            <Button asChild variant="gold">
+            <Button asChild variant="gold" className="sm:ml-auto">
               <Link href={`/exams/${exam.id}/dispatch`}>
                 <Send className="h-4 w-4" />
                 Send Hall Tickets
               </Link>
             </Button>
-            <ExamActions
-              examId={exam.id}
-              examTitle={exam.title}
-              status={exam.status}
-              registrationCount={validCount + dupCount}
-              variant="workspace"
-            />
           </div>
         </CardContent>
       </Card>
