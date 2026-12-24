@@ -4,6 +4,10 @@
 
 @layer base {
   :root {
+    --font-playfair: "Playfair Display", Georgia, serif;
+    --font-plus-jakarta: "Plus Jakarta Sans", system-ui, sans-serif;
+    --font-jetbrains-mono: "JetBrains Mono", ui-monospace, monospace;
+
     /* Warm ivory-slate canvas & academic navy tokens */
     --background: 36 33% 97%; /* #FAF8F5 */
     --foreground: 214 68% 14%; /* #0B1F3A */
