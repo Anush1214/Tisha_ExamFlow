@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import sharp, { type OverlayOptions } from "sharp";
 import { PDFDocument, PDFName, PDFString, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { buildVerifyUrl } from "@/lib/crypto";
+import { buildReportVerifyUrl } from "@/lib/crypto";
 import { DEFAULT_INSTITUTION } from "@/lib/constants";
 import { A4_HEIGHT_PT, A4_PNG_HEIGHT, A4_PNG_WIDTH, A4_WIDTH_PT, generateQrPngBuffer } from "@/lib/pdf-generator";
 import type { TemplateFieldConfig } from "@/lib/template-defaults";
@@ -545,7 +545,7 @@ export async function generateMarksReportPdf(params: {
 }): Promise<Buffer> {
   const includeQr = params.includeQrCode !== false;
   const verifyUrl = includeQr
-    ? buildVerifyUrl(params.data.examId, params.data.hallTicketNo)
+    ? buildReportVerifyUrl(params.data.examId, params.data.hallTicketNo)
     : null;
   const qrBuffer = verifyUrl ? await generateQrPngBuffer(verifyUrl) : null;
 
@@ -974,7 +974,7 @@ export async function renderMarksReportMedia(params: {
   if (params.outputFormat === "IMAGE" && params.templateAssetUrl && !params.templateAssetUrl.toLowerCase().includes(".pdf")) {
     const includeQr = params.includeQrCode !== false;
     const qrBuffer = includeQr
-      ? await generateQrPngBuffer(buildVerifyUrl(params.data.examId, params.data.hallTicketNo))
+      ? await generateQrPngBuffer(buildReportVerifyUrl(params.data.examId, params.data.hallTicketNo))
       : null;
     const { bytes } = await fetchAssetBytes(params.templateAssetUrl);
     const meta = await sharp(Buffer.from(bytes)).metadata();

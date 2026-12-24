@@ -169,6 +169,55 @@ export function buildVerifyUrl(examId: string, hallTicketNo: string): string {
 }
 
 /**
+ * Generates a dedicated 12-char HMAC-SHA256 signature for a Final Marks Report QR code.
+ * Uses a distinct `report:` domain separator so Hall Ticket & Report signatures are never interchangeable.
+ */
+export function signReportQr(examId: string, hallTicketNo: string): string {
+  const secret = getQrHmacSecret();
+  const message = `report:${examId}:${hallTicketNo}`;
+  return crypto
+    .createHmac("sha256", secret)
+    .update(message, "utf8")
+    .digest("base64url")
+    .slice(0, 12);
+}
+
+export function verifyReportQr(
+  examId: string,
+  hallTicketNo: string,
+  providedSig: string
+): boolean {
+  if (!examId || !hallTicketNo || !providedSig) return false;
+  const expected = signReportQr(examId, hallTicketNo);
+  const expectedBuf = Buffer.from(expected, "utf8");
+  const providedBuf = Buffer.from(providedSig.trim(), "utf8");
+  if (expectedBuf.length !== providedBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, providedBuf);
+}
+
+/**
+ * Builds the public digital scorecard verification URL for Marks Report QR codes.
+ * Opens a read-only digital scorecard (never gate attendance check-in).
+ */
+export function buildReportVerifyUrl(examId: string, hallTicketNo: string): string {
+  const rawBase =
+    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`
+      : process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL.trim()}`
+      : "http://localhost:3000");
+  const baseUrl = rawBase.replace(/\/+$/, "");
+  const sig = signReportQr(examId, hallTicketNo);
+  const params = new URLSearchParams({
+    exam: examId,
+    reg: hallTicketNo,
+    sig,
+  });
+  return `${baseUrl}/report-verify?${params.toString()}`;
+}
+
+/**
  * Constant-time string equality check (for CRON_SECRET, Gate PIN, etc.).
  */
 export function safeEqual(a: string, b: string): boolean {

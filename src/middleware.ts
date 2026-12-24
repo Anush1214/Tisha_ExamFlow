@@ -5,10 +5,12 @@ import { verifySessionToken } from "@/lib/session-token";
 const PUBLIC_PATHS = [
   "/login",
   "/verify",
+  "/report-verify",
   "/api/auth/login",
   "/api/auth/logout",
   "/api/health",
   "/api/verify",
+  "/api/report-verify",
   "/api/cron",
 ];
 
