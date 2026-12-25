@@ -119,6 +119,12 @@ export const NAV_ITEMS = [
     icon: "Settings",
     description: "Logo, campuses & defaults",
   },
+  {
+    label: "User Manual",
+    href: "/manual",
+    icon: "BookOpen",
+    description: "Video walkthrough & guide",
+  },
 ] as const;
 
 export const SESSION_COOKIE_NAME = "trisha_examflow_session";

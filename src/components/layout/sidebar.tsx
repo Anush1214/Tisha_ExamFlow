@@ -10,6 +10,7 @@ import {
   MessageSquareText,
   QrCode,
   Settings,
+  BookOpen,
   X,
   ExternalLink,
 } from "lucide-react";
@@ -24,6 +25,7 @@ const ICON_MAP = {
   MessageSquareText,
   QrCode,
   Settings,
+  BookOpen,
 } as const;
 
 interface SidebarProps {
