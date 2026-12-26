@@ -1,18 +1,93 @@
+<div align="center">
+
+<img src="public/images/trisha-logo.png" alt="Trisha Group of Institutions" width="240" />
+
 # Trisha ExamFlow
 
-End-to-end multi-exam **Registration, Confirmation, Hall Ticket Generation, and Gate Attendance Automation Dashboard** for **Trisha Group of Institutions** (`https://trishaedu.com/`).
+**End-to-End Multi-Exam Registration, Confirmation, Hall Ticket Generation, Final Marks Reports & Gate Attendance Automation Portal**  
+Built for **Trisha Group of Institutions** (`https://trishaedu.com/`)
 
-Built with **Next.js 15 (App Router, TypeScript)**, **Tailwind CSS**, **PostgreSQL (Supabase) + Prisma ORM**, **Google Sheets API v4 (single Service Account — zero per-exam Apps Script)**, **Nodemailer (AES-256-GCM encrypted per-exam SMTP)**, **MSG91 WhatsApp Business API v5**, **`pdf-lib`**, and **HMAC-SHA256 QR verification**.
+[![Live Portal](https://img.shields.io/badge/Live_Portal-trisha--examflow.vercel.app-D98218?style=for-the-badge&logo=vercel&logoColor=white)](https://trisha-examflow.vercel.app)
+[![User Manual Video](https://img.shields.io/badge/Watch_User_Manual-05%3A55_HD_Video-0B1F3A?style=for-the-badge&logo=youtube&logoColor=white)](https://hytiyofziouwekdbixcg.supabase.co/storage/v1/object/public/hall-tickets/manual/Trisha_ExamFlow_User_Manual.mp4)
+
+<br/>
+
+![Next.js 15](https://img.shields.io/badge/Next.js_15-000000?style=flat-square&logo=nextdotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase_PostgreSQL-3FCF8E?style=flat-square&logo=supabase&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma_ORM-2D3748?style=flat-square&logo=prisma&logoColor=white)
+![Google Sheets API](https://img.shields.io/badge/Google_Sheets_API_v4-34A853?style=flat-square&logo=googlesheets&logoColor=white)
+![Nodemailer](https://img.shields.io/badge/Nodemailer_SMTP-0F9D58?style=flat-square&logo=gmail&logoColor=white)
+![MSG91 WhatsApp](https://img.shields.io/badge/MSG91_WhatsApp_v5-25D366?style=flat-square&logo=whatsapp&logoColor=white)
+![pdf-lib](https://img.shields.io/badge/pdf--lib_%2B_sharp-B91C1C?style=flat-square&logo=adobeacrobatreader&logoColor=white)
+![HMAC QR](https://img.shields.io/badge/AES--256--GCM_%7C_HMAC_QR-0B1F3A?style=flat-square&logo=lock&logoColor=white)
+![Vercel](https://img.shields.io/badge/Deployed_on_Vercel-000000?style=flat-square&logo=vercel&logoColor=white)
+
+</div>
+
+---
+
+## Live Website
+
+- **Production Portal:** [https://trisha-examflow.vercel.app](https://trisha-examflow.vercel.app)
+- **In-App User Manual:** [https://trisha-examflow.vercel.app/manual](https://trisha-examflow.vercel.app/manual)
+- **Written Operations Guide:** [USER_GUIDE.md](USER_GUIDE.md)
+- **Complete Prompts History:** [PROMPTS_HISTORY.md](PROMPTS_HISTORY.md)
+
+---
+
+## Complete User Manual Video (05:55 HD with Audio)
+
+Click the preview below to watch or download the full narrated walkthrough covering every page from start to end:
+
+<div align="center">
+
+[![Watch Trisha ExamFlow Complete User Manual Video](public/images/preview/manual-poster.png)](https://hytiyofziouwekdbixcg.supabase.co/storage/v1/object/public/hall-tickets/manual/Trisha_ExamFlow_User_Manual.mp4)
+
+**[▶ Watch / Download `Trisha_ExamFlow_User_Manual.mp4` (12.64 MB • 1280×720 HD • Voiceover)](https://hytiyofziouwekdbixcg.supabase.co/storage/v1/object/public/hall-tickets/manual/Trisha_ExamFlow_User_Manual.mp4)**
+
+</div>
+
+| Timestamp | Chapter |
+| :---: | :--- |
+| `0:00` | Sign In (`/login`) |
+| `0:28` | Dashboard Overview & Navigation (`/`) |
+| `0:53` | Exams Directory (`/exams`) |
+| `1:16` | Create Exam Wizard — 4 Steps (`/exams/new`) |
+| `1:51` | Exam Workspace & Per-Student Checklist (`/exams/[id]`) |
+| `2:28` | Hall Ticket Template Studio (`/exams/[id]/template`) |
+| `2:55` | Messages & Previews (`/exams/[id]/messages`) |
+| `3:23` | Send Hall Tickets Dispatch Center (`/exams/[id]/dispatch`) |
+| `3:53` | Final Marks Reports & Mock 1/2 Matrix (`/exams/[id]/reports`) |
+| `4:28` | Email Accounts Setup (`/email-accounts`) |
+| `4:55` | MSG91 & WhatsApp Manager (`/whatsapp`) |
+| `5:24` | Gate Scanner & Institution Settings (`/scanner` & `/settings`) |
+
+---
+
+## Website Preview
+
+### Exam Workspace & Per-Student Selective Dispatch Checklist
+![Exam Workspace Preview](public/images/preview/workspace-preview.png)
+
+### Final Marks Reports & Mock 1 / Mock 2 Matrix Verification
+![Final Marks Reports Preview](public/images/preview/reports-preview.png)
 
 ---
 
 ## Architecture Highlights
 
 - **Zero Per-Exam Scripting:** One Google Cloud Service Account connects to every exam's Google Sheet directly via Sheets API v4. Staff simply share the Sheet (Editor role) with the bot email and paste the URL in the Create Exam wizard.
-- **Per-Exam Multi-SMTP Vault:** Store Gmail App Passwords, Google Workspace SMTP, or Brevo/SES relays per exam/department. Encrypted at rest using AES-256-GCM (`src/lib/crypto.ts`).
-- **Android WhatsApp `.bin` Fix:** Hall Ticket PDFs are uploaded to Supabase Storage with explicit `Content-Type: application/pdf`. Before every MSG91 document dispatch, `verifyPublicPdfUrl()` confirms `HTTP 200` and `content-type: application/pdf`. Google Drive & `raw.githubusercontent.com` URLs are blocked.
-- **Anti-Self-Check-In Gate QR Security:** Every QR encodes `https://<APP_URL>/verify?exam=<id>&reg=<no>&sig=<12-char-HMAC>`. Opening `/verify` is strictly read-only. Marking `PRESENT` requires a matching exam date in IST (if enabled) and the exam's 4-digit Gate PIN.
-- **Persistent Resumable Dispatch Queue:** Backed by `dispatch_jobs` and `dispatch_items` tables, processing 5 students/batch with 1s throttling, idempotency guards, Pause/Resume, and Retry Failed Only.
+- **Per-Exam Multi-SMTP Vault:** Store Gmail App Passwords, Google Workspace SMTP, or Brevo/SES relays per exam/department. Encrypted at rest using **AES-256-GCM** (`src/lib/crypto.ts`).
+- **Android WhatsApp `.bin` Fix:** Hall Ticket PDFs/PNGs are uploaded to Supabase Storage with explicit `Content-Type: application/pdf` (or `image/png`). Before every MSG91 dispatch, `verifyPublicMediaUrl()` confirms `HTTP 200` and MIME type. Google Drive & `raw.githubusercontent.com` URLs are blocked.
+- **Tamper-Proof QR Codes (Two Separate Flows):**
+  - **Hall Ticket QR (`/verify`):** Read-only check-in card protected by a **4-digit Gate PIN** and optional exam-day IST lock (anti-self-check-in).
+  - **Digital Scorecard QR (`/report-verify`):** Read-only verified digital scorecard (Mock 1 & Mock 2 matrix, `Absent` in bold red, independent grand totals) with a distinct HMAC domain separator — no attendance controls.
+- **Strict Zero-Mixup Marks Matching:** Final Marks Reports match strictly by exact `Hall Ticket No` + **Name & Phone cross-check**. Mismatched, duplicate, or unmatched rows are automatically **blocked** from sending.
+- **Persistent Resumable Dispatch Queue:** Backed by `dispatch_jobs` and `dispatch_items` tables, with idempotency guards, Pause/Resume, Dry Run, Retry Failed Only, and optional per-student checklist selection.
+- **In-App MSG91 Template Builder:** Fetch all approved templates (auto-filling namespaces, language codes, and variable counts) and submit new Utility templates for Meta approval directly from `/whatsapp`.
 
 ---
 
@@ -59,7 +134,7 @@ Sign in at `http://localhost:3000/login` with `ADMIN_DEFAULT_EMAIL` and `ADMIN_D
    on storage.objects for select
    using (bucket_id = 'hall-tickets');
    ```
-   Uploads always happen server-side via `SUPABASE_SERVICE_ROLE_KEY` with `contentType: 'application/pdf'`.
+   Uploads always happen server-side via `SUPABASE_SERVICE_ROLE_KEY` with explicit `contentType`.
 
 ---
 
@@ -78,8 +153,8 @@ Sign in at `http://localhost:3000/login` with `ADMIN_DEFAULT_EMAIL` and `ADMIN_D
 
 ## 4. Gmail / Google Workspace App Passwords
 
-1. Enable **2-Step Verification** on the sending Google account (`udupi98@siddhanthfoundation.com`, `admissions@trishaedu.com`, etc.).
-2. Open **Security → App passwords**, generate a 16-character password for "Mail / ExamFlow".
+1. Enable **2-Step Verification** on the sending Google account.
+2. Open **Security → App passwords**, generate a 16-character password for "Trisha ExamFlow".
 3. In Trisha ExamFlow, go to **Email Accounts → Add Email Account**:
    - Gmail SSL preset: `smtp.gmail.com`, Port `465`, SSL enabled
    - Workspace TLS preset: `smtp.gmail.com`, Port `587`, STARTTLS (`smtpSecure: false`)
@@ -91,25 +166,16 @@ Sign in at `http://localhost:3000/login` with `ADMIN_DEFAULT_EMAIL` and `ADMIN_D
 
 Configure in **MSG91 & WhatsApp** (`/whatsapp`):
 
-1. **Stage 1 — Text Utility Template (Confirmation):**
-   - Body variables:
-     - `body_1`: Student Name
-     - `body_2`: Hall Ticket / Reg No
-     - `body_3`: Exam Name & Venue
-     - `body_4`: PYQ / Resource Link or Instructions
-2. **Stage 2 — Media Document Utility Template (Hall Ticket PDF):**
-   - Header: **Document** (`header_1` receives `{ type: "document", filename: "<HT>.pdf", value: "<supabase_pdf_url>" }`)
-   - Body variables:
-     - `body_1`: Student Name
-     - `body_2`: Hall Ticket No
-     - `body_3`: Exam Name & Venue
-     - `body_4`: Exam Date, Reporting Time & Instructions
+1. Click **Sync Templates** to auto-fetch approved templates, namespaces, language codes, and variable counts.
+2. **Stage 1 — Text Utility Template (Confirmation):** Select your approved `NONE`-header Utility template.
+3. **Stage 2 — Media Utility Template (Hall Ticket / Report):** Select your approved `DOCUMENT` (PDF) or `IMAGE` (PNG) Utility template.
+4. Optionally create and submit new Utility templates directly from the built-in template builder.
 
 ---
 
-## 6. Automated 60-Second Sheet Sync Cron
+## 6. Automated Sheet Sync
 
-Call `/api/cron/sync-sheets` every minute using Vercel Cron, GitHub Actions, cron-job.org, or VPS crontab:
+Call `/api/cron/sync-sheets` every minute using cron-job.org, Vercel Pro Cron, GitHub Actions, or a Google Sheet `onFormSubmit` ping:
 
 ```bash
 curl -fsS -H "Authorization: Bearer $CRON_SECRET" \
