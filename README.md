@@ -77,6 +77,60 @@ Click the preview below to watch or download the full narrated walkthrough cover
 
 ---
 
+## Start-to-End Architecture
+
+```mermaid
+flowchart LR
+    subgraph Input["1. Student Registration"]
+        A["Google Form"] --> B["Google Sheet\n(Form Responses 1)"]
+    end
+
+    subgraph Core["2. Trisha ExamFlow (Next.js 15 + Vercel)"]
+        C["Sheets Sync Engine\n(Google Sheets API v4)"]
+        D["PostgreSQL + Prisma\n(Supabase)"]
+        E["PDF / PNG Engine\n(pdf-lib + sharp + QR)"]
+    end
+
+    subgraph Security["3. Storage & Verification"]
+        F["Supabase Storage\n(hall-tickets bucket)"]
+        G["AES-256-GCM Vault\n+ HMAC-SHA256 QR"]
+    end
+
+    subgraph Delivery["4. Automated Delivery"]
+        H["Nodemailer\n(Per-Exam SMTP)"]
+        I["MSG91 WhatsApp v5\n(Text / PDF / PNG)"]
+    end
+
+    subgraph Verify["5. Exam Day & Results"]
+        J["Gate QR Check-In\n(/verify + 4-Digit PIN)"]
+        K["Digital Scorecard QR\n(/report-verify)"]
+    end
+
+    B --> C
+    C <--> D
+    C -->|Write statuses back| B
+    D --> E
+    E --> F
+    G -.->|Encrypts keys & signs QR| D
+    G -.->|Signs URLs| E
+    D --> H
+    F --> I
+    H & I --> J
+    H & I --> K
+```
+
+| Stage | What Happens (Simple View) | Tech Used |
+| :--- | :--- | :--- |
+| **1. Registration** | Student fills out a Google Form; row lands in the linked Google Sheet (shared once with the bot email). | Google Forms, Google Sheets |
+| **2. Sync & Dedupe** | ExamFlow reads new rows, blocks duplicates (`name + phone`), and assigns an atomic unique `Hall Ticket No`. | **Next.js 15**, **Google Sheets API v4**, **PostgreSQL (Supabase)**, **Prisma** |
+| **3. Instant Confirm** | Sends Stage 1 confirmation message and writes `Ack Email` / `Ack WA` statuses back to the Sheet. | **Nodemailer** (SMTP), **MSG91 WhatsApp v5** |
+| **4. Document Studio** | Generates personalized A4 Hall Tickets & Mock 1/2 Scorecards (built-in or custom PDF/PNG template) with signed QR codes. | **`pdf-lib`**, **`sharp`**, **`pdfjs-dist`**, **`qrcode`** |
+| **5. Safe Hosting** | Uploads generated PDFs/PNGs with verified `application/pdf` / `image/png` headers so Android WhatsApp never renames them to `.bin`. | **Supabase Storage** |
+| **6. Dispatch** | Sends Hall Tickets or Marks Reports to everyone — or only checked students — with Dry Run, Pause/Resume & Retry. | **Vercel** (`bom1` Mumbai), **Prisma Queue** |
+| **7. Verification** | Hall Ticket QR checks gate attendance (requires **4-digit Gate PIN**); Scorecard QR opens a read-only digital report card. | **HMAC-SHA256**, **`html5-qrcode`** (`/scanner`) |
+
+---
+
 ## Architecture Highlights
 
 - **Zero Per-Exam Scripting:** One Google Cloud Service Account connects to every exam's Google Sheet directly via Sheets API v4. Staff simply share the Sheet (Editor role) with the bot email and paste the URL in the Create Exam wizard.
